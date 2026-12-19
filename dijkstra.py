@@ -1,6 +1,8 @@
 
-import sys
+"""Shortest paths with an adjacency list, a binary min-heap and an optional trace."""
+
 import math
+
 
 class PriorityQueue:
     """
@@ -85,13 +87,16 @@ class PriorityQueue:
                     self.heapify_up(i)
                 break
 
+
 class Graph:
     """
-    Graph class that represents a weighted directed graph using adjacency list.
+    Graph class that represents a weighted graph using adjacency list.
     Supports both directed and undirected graphs for Dijkstra's algorithm.
     """
 
     def __init__(self, vertices, directed=False):
+        if vertices <= 0:
+            raise ValueError("A graph needs at least one vertex")
         self.V = vertices  # Number of vertices
         self.directed = directed  # Graph type (directed or undirected)
         # Adjacency list: each vertex maps to list of (neighbor, weight) pairs
@@ -106,8 +111,8 @@ class Graph:
         if u < 0 or u >= self.V or v < 0 or v >= self.V:
             raise ValueError(f"Vertex indices must be between 0 and {self.V-1}")
 
-        if weight < 0:
-            raise ValueError("Dijkstra's algorithm requires non-negative edge weights")
+        if weight < 0 or (isinstance(weight, float) and not math.isfinite(weight)):
+            raise ValueError("Dijkstra's algorithm requires finite, non-negative edge weights")
 
         # Add edge u -> v
         self.graph[u].append((v, weight))
@@ -125,62 +130,40 @@ class Graph:
         """Get the name of a vertex, or return the index if no name is set"""
         return self.vertex_names.get(vertex, str(vertex))
 
-    def dijkstra(self, src):
-        """
-        Implement Dijkstra's shortest path algorithm from start vertex.
-        Returns distances and previous vertices for path reconstruction.
+    def dijkstra(self, src, *, trace=False):
+        """Return distances and predecessors from src. Unreachable vertices cost infinity.
 
-        Time Complexity: O((V + E) log V) where V is vertices and E is edges
-        Space Complexity: O(V) for storing distances and previous vertices
+        With lazy heap updates the worst-case time is O(V + E log(E + 2))
+        and auxiliary space is O(V + E), including queued alternatives.
         """
-        if src < 0 or src >= self.V:
-            raise ValueError(f"Start vertex must be between 0 and {self.V-1}")
+        if not 0 <= src < self.V:
+            raise ValueError(f"Start vertex must be between 0 and {self.V - 1}")
 
-        # Initialize distances to infinity and previous vertices to None
-        distances = [float('inf')] * self.V
+        distances = [math.inf] * self.V
         previous = [None] * self.V
-        visited = [False] * self.V
-
-        # Distance from start to itself is 0
         distances[src] = 0
+        queue = PriorityQueue()
+        queue.insert(0, src)
+        step = 0
 
-        # Create priority queue and add start vertex
-        pq = PriorityQueue()
-        pq.insert(0, src)
-
-        print(f"\nRunning Dijkstra's algorithm from vertex {self.get_vertex_name(src)}...")
-        print("Step-by-step execution:")
-        step = 1
-
-        while not pq.is_empty():
-            # Extract vertex with minimum distance
-            current_dist, current_vertex = pq.extract_min()
-
-            # Skip if already visited (handles duplicate entries in priority queue)
-            if visited[current_vertex]:
+        while not queue.is_empty():
+            cost, vertex = queue.extract_min()
+            # A cheaper route may have superseded this entry since insertion.
+            if cost != distances[vertex]:
                 continue
+            if trace:
+                step += 1
+                print(f"Step {step}: visit {self.get_vertex_name(vertex)} at cost {cost}")
 
-            visited[current_vertex] = True
-
-            print(f"Step {step}: Processing vertex {self.get_vertex_name(current_vertex)} "
-                  f"with distance {current_dist}")
-
-            # Examine all neighbors of current vertex
-            for neighbor, weight in self.graph[current_vertex]:
-                if not visited[neighbor]:
-                    # Calculate new distance through current vertex
-                    new_distance = distances[current_vertex] + weight
-
-                    # If new path is shorter, update distance and previous vertex
-                    if new_distance < distances[neighbor]:
-                        distances[neighbor] = new_distance
-                        previous[neighbor] = current_vertex
-                        pq.insert(new_distance, neighbor)
-
-                        print(f"  Updated distance to {self.get_vertex_name(neighbor)}: "
-                              f"{new_distance} (via {self.get_vertex_name(current_vertex)})")
-
-            step += 1
+            for neighbor, weight in self.graph[vertex]:
+                candidate = cost + weight
+                if candidate >= distances[neighbor]:
+                    continue
+                distances[neighbor] = candidate
+                previous[neighbor] = vertex
+                queue.insert(candidate, neighbor)
+                if trace:
+                    print(f"  Update {self.get_vertex_name(neighbor)} to {candidate}")
 
         return distances, previous
 
@@ -189,6 +172,8 @@ class Graph:
         Reconstruct the shortest path from start to end
         using the previous vertices array from Dijkstra's algorithm.
         """
+        if not (0 <= src < self.V and 0 <= dest < self.V):
+            raise ValueError("Path endpoint outside graph")
         if previous[dest] is None and src != dest:
             return None  # No path exists
 
@@ -202,7 +187,7 @@ class Graph:
 
         # Reverse to get path from start to end
         path.reverse()
-        return path
+        return path if path[0] == src else None
 
     def print_shortest_paths(self, src, distances, previous):
         """
@@ -254,6 +239,7 @@ class Graph:
                 print(f"  {self.get_vertex_name(vertex)}: {', '.join(neighbors)}")
             else:
                 print(f"  {self.get_vertex_name(vertex)}: No outgoing edges")
+
 
 def get_user_input():
     """
@@ -311,7 +297,7 @@ def get_user_input():
             print("Please enter a valid integer.")
 
     # Get edge information
-    print(f"\nEnter edges in format: start, end, distance")
+    print(f"\nEnter edges in format: start end distance (e.g. 0 1 2.5)")
     print(f"Vertices should be numbered from 0 to {vertices-1}")
 
     for i in range(edges):
@@ -326,10 +312,8 @@ def get_user_input():
                 graph.add_edge(u, v, weight)
                 break
 
-            except ValueError:
-                print("Please enter valid numbers for start, end, distance .")
-            except Exception as e:
-                print(f"Error: {e}")
+            except ValueError as error:
+                print(f"Invalid edge: {error}")
 
     # Get start vertex
     while True:
@@ -343,6 +327,7 @@ def get_user_input():
             print("Please enter a valid integer.")
 
     return graph, src
+
 
 def run_additional_tests(graph):
     """
@@ -367,6 +352,7 @@ def run_additional_tests(graph):
         else:  # Show summary for large graphs
             print(f"Reachable vertices: {len(reachable)}")
             print(f"Average distance: {sum(distances[v] for v in reachable) / len(reachable):.2f}")
+
 
 def create_sample_graph():
     """
@@ -400,6 +386,7 @@ def create_sample_graph():
 
     return graph
 
+
 def main():
     """
     Main function that orchestrates the program execution
@@ -426,21 +413,20 @@ def main():
         graph.print_graph_info()
 
         # Run Dijkstra's algorithm
-        distances, previous = graph.dijkstra(src)
+        distances, previous = graph.dijkstra(src, trace=True)
 
         # Display results
         graph.print_shortest_paths(src, distances, previous)
 
         # Ask if user wants to test with different start point
         while True:
-            test_more = input("\nWould you like to test with a different s"
-                              " vertex? (y/n): ").lower().strip()
+            test_more = input("\nWould you like to test with a different start vertex? (y/n): ").lower().strip()
             if test_more in ['y', 'yes', '1']:
                 while True:
                     try:
                         new_src = int(input(f"Enter new start vertex (0 to {graph.V-1}): "))
                         if 0 <= new_src < graph.V:
-                            distances, previous = graph.dijkstra(new_src)
+                            distances, previous = graph.dijkstra(new_src, trace=True)
                             graph.print_shortest_paths(new_src, distances, previous)
                             break
                         else:
@@ -461,9 +447,9 @@ def main():
 
     except KeyboardInterrupt:
         print("\n\nProgram terminated by user.")
-    except Exception as e:
-        print(f"\nAn error occurred: {e}")
-        print("Please check your input and try again.")
+    except EOFError:
+        print("\nInput ended.")
+
 
 if __name__ == "__main__":
     main()
