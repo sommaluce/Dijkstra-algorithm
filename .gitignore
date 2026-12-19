@@ -1,0 +1,15 @@
+# Python bytecode and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Test artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Local editor and OS settings
+.idea/
+*.iml
+.DS_Store
