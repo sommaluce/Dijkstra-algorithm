@@ -6,7 +6,14 @@ A Python implementation of Dijkstra’s algorithm with an adjacency list and a b
 
 ## Try the six-vertex example
 
-From the repository root, run the following with Python 3. No third-party packages are needed.
+The project uses only the Python standard library. Start with a local copy. If you already have one, skip the first two commands.
+
+~~~sh
+git clone https://github.com/sommaluce/Dijkstra-algorithm.git
+cd Dijkstra-algorithm
+~~~
+
+Run the interactive demo from the repository root.
 
 ~~~sh
 python3 dijkstra.py
@@ -53,6 +60,25 @@ assert graph.reconstruct_path(previous, 0, 3) is None
 
 An unreachable vertex has distance `math.inf` and no path. Pass `trace=True` to see which vertex the algorithm processes next. When two routes tie, the algorithm keeps the first one it found.
 
+## Try changing one edge
+
+Continue the Python example above. Make a prediction before running each query.
+
+~~~python
+# A one-way link from 3 to 1 does not let 0 reach 3.
+graph.add_edge(3, 1, 0)
+distances, previous = graph.dijkstra(0)
+assert graph.reconstruct_path(previous, 0, 3) is None
+
+# A zero-cost link in the other direction makes 3 reachable.
+graph.add_edge(1, 3, 0)
+distances, previous = graph.dijkstra(0)
+assert distances[3] == 3
+assert graph.reconstruct_path(previous, 0, 3) == [0, 2, 1, 3]
+~~~
+
+Recompute after each edit. A predecessor list describes the graph at the time of the search. Invalid indices, cycles encountered during reconstruction and lists of the wrong length raise `ValueError`.
+
 ## How the heap handles a better route
 
 In the Python example, the heap first holds a route to vertex 1 costing 6. Visiting vertex 2 reveals a route costing 3. The algorithm pushes a new entry and skips the old one when it comes out of the heap. This avoids a linear search for the original entry.
@@ -62,10 +88,12 @@ For *V* vertices and *E* edges, the search takes **O(V + E log(E + 2))** time an
 ## Verification
 
 ~~~sh
-python3 -m unittest -v test_dijkstra
+python3 -m unittest discover -v
 ~~~
 
-The 12 tests cover directed and undirected edges, parallel edges, equal-cost routes, disconnected components, zero-cost cycles, invalid inputs, heap operations and a 100-vertex complete graph. [GitHub Actions](https://github.com/sommaluce/Dijkstra-algorithm/actions) also runs the interactive example and checks the route to F.
+The [test suite](test_dijkstra.py) checks the heap, invalid input, disconnected components, ties and zero-cost cycles. A separate Floyd–Warshall calculation checks **568 source and destination pairs** across 16 directed and undirected graphs. The tests verify both distances and the summed costs of reconstructed routes.
+
+[GitHub Actions](https://github.com/sommaluce/Dijkstra-algorithm/actions/workflows/tests.yml) runs the suite on Python 3.11 and 3.14 and checks the interactive route to F.
 
 ---
 
