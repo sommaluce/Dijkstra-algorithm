@@ -174,20 +174,24 @@ class Graph:
         """
         if not (0 <= src < self.V and 0 <= dest < self.V):
             raise ValueError("Path endpoint outside graph")
-        if previous[dest] is None and src != dest:
-            return None  # No path exists
+        if len(previous) != self.V:
+            raise ValueError("Expected one predecessor per vertex")
 
         path = []
         current = dest
-
-        # Trace back from end to start
+        # A simple path visits at most V vertices. Bound the walk even when
+        # callers supply a malformed predecessor array containing a cycle.
         while current is not None:
+            if not isinstance(current, int) or not 0 <= current < self.V:
+                raise ValueError("Invalid predecessor index")
+            if len(path) == self.V:
+                raise ValueError("Cycle in predecessor chain")
             path.append(current)
+            if current == src:
+                path.reverse()
+                return path
             current = previous[current]
-
-        # Reverse to get path from start to end
-        path.reverse()
-        return path if path[0] == src else None
+        return None
 
     def print_shortest_paths(self, src, distances, previous):
         """
