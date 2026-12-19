@@ -1,0 +1,29 @@
+name: Python tests
+on:
+  push:
+    paths:
+      - '**.py'
+      - '.github/workflows/tests.yml'
+  pull_request:
+    paths:
+      - '**.py'
+      - '.github/workflows/tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run graph and heap tests
+        run: python3 -m unittest -v test_dijkstra
+      - name: Check interactive sample
+        run: |
+          printf '2\nn\nn\n' | python3 dijkstra.py > sample.txt
+          grep -F 'A → C → B → D → E → F' sample.txt
