@@ -2,6 +2,7 @@
 
 import io
 import math
+import random
 import unittest
 from contextlib import redirect_stdout
 
@@ -97,6 +98,47 @@ class ShortestPathTests(unittest.TestCase):
             for v in range(u + 1, 100):
                 graph.add_edge(u, v, v - u)
         self.assertEqual(graph.dijkstra(0)[0], list(range(100)))
+
+
+    def test_predecessor_validation(self):
+        graph = Graph(3)
+        for chain in ([None], [None, 2, 1], [None, 0, -1], [None, 0, 3]):
+            with self.subTest(chain=chain), self.assertRaises(ValueError):
+                graph.reconstruct_path(chain, 0, 2)
+        self.assertEqual(graph.reconstruct_path([None, 0, 1], 1, 2), [1, 2])
+
+    def test_against_floyd_warshall(self):
+        """Check every source and destination using independent all-pairs distances."""
+        rng = random.Random(2103)
+        for directed in (False, True):
+            for n in range(2, 10):
+                graph = Graph(n, directed=directed)
+                cost = [[math.inf] * n for _ in range(n)]
+                for u in range(n):
+                    cost[u][u] = 0
+                for _ in range(n * 2):
+                    u, v, w = rng.randrange(n), rng.randrange(n), rng.randrange(8)
+                    graph.add_edge(u, v, w)
+                    cost[u][v] = min(cost[u][v], w)
+                    if not directed:
+                        cost[v][u] = min(cost[v][u], w)
+                best = [row[:] for row in cost]
+                for k in range(n):
+                    for i in range(n):
+                        for j in range(n):
+                            best[i][j] = min(best[i][j], best[i][k] + best[k][j])
+                for src in range(n):
+                    with self.subTest(directed=directed, n=n, src=src):
+                        distances, previous = graph.dijkstra(src)
+                        self.assertEqual(distances, best[src])
+                        for dst, expected in enumerate(best[src]):
+                            path = graph.reconstruct_path(previous, src, dst)
+                            if expected == math.inf:
+                                self.assertIsNone(path)
+                            else:
+                                self.assertEqual((path[0], path[-1]), (src, dst))
+                                total = sum(cost[a][b] for a, b in zip(path, path[1:]))
+                                self.assertEqual(total, expected)
 
 
 class PriorityQueueTests(unittest.TestCase):
