@@ -1,6 +1,7 @@
 name: Python tests
 on:
   push:
+    branches: [main]
     paths:
       - '**.py'
       - '.github/workflows/tests.yml'
@@ -16,13 +17,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.14']
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
       - name: Run graph and heap tests
-        run: python3 -m unittest -v test_dijkstra
+        run: python3 -m unittest discover -v
       - name: Check interactive sample
         run: |
           printf '2\nn\nn\n' | python3 dijkstra.py > sample.txt
